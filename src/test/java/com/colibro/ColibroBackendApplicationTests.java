@@ -1,4 +1,4 @@
-package com.colibro.colibro_backend;
+package com.colibro;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
