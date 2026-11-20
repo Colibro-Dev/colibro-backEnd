@@ -33,7 +33,6 @@ public class LibroService {
             throw new RuntimeException("Error: El stock no puede ser negativo.");
         }
 
-        // Valores por defecto
         if (libro.getFechaIngreso() == null) {
             libro.setFechaIngreso(LocalDate.now());
         }
@@ -41,6 +40,7 @@ public class LibroService {
             libro.setEstado("DISPONIBLE");
         }
 
+        sincronizarEstadoPorStock(libro);
         return libroRepository.save(libro);
     }
 
@@ -59,21 +59,40 @@ public class LibroService {
     public Libro actualizarLibro(Long id, Libro datosNuevos) {
         Libro libroExistente = obtenerPorId(id);
 
-        if (datosNuevos.getPrecioLibro() != null && datosNuevos.getPrecioLibro().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("Error: El precio debe ser mayor a cero.");
+        if (datosNuevos.getTitulo() != null && !datosNuevos.getTitulo().isBlank()) {
+            libroExistente.setTitulo(datosNuevos.getTitulo().trim());
         }
-        if (datosNuevos.getStock() != null && datosNuevos.getStock() < 0) {
-            throw new RuntimeException("Error: El stock no puede ser negativo.");
+        if (datosNuevos.getIsbn() != null && !datosNuevos.getIsbn().isBlank()) {
+            libroRepository.findByIsbn(datosNuevos.getIsbn().trim())
+                    .filter(otro -> !otro.getIdLibro().equals(id))
+                    .ifPresent(otro -> {
+                        throw new RuntimeException("Error: Ya existe otro libro registrado con el ISBN: " + datosNuevos.getIsbn());
+                    });
+            libroExistente.setIsbn(datosNuevos.getIsbn().trim());
+        }
+        if (datosNuevos.getPrecioLibro() != null) {
+            if (datosNuevos.getPrecioLibro().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new RuntimeException("Error: El precio debe ser mayor a cero.");
+            }
+            libroExistente.setPrecioLibro(datosNuevos.getPrecioLibro());
+        }
+        if (datosNuevos.getStock() != null) {
+            if (datosNuevos.getStock() < 0) {
+                throw new RuntimeException("Error: El stock no puede ser negativo.");
+            }
+            libroExistente.setStock(datosNuevos.getStock());
+        }
+        if (datosNuevos.getAnioPublicacion() != null) {
+            libroExistente.setAnioPublicacion(datosNuevos.getAnioPublicacion());
+        }
+        if (datosNuevos.getDescripcion() != null) {
+            libroExistente.setDescripcion(datosNuevos.getDescripcion());
+        }
+        if (datosNuevos.getEstado() != null && !datosNuevos.getEstado().isBlank()) {
+            libroExistente.setEstado(datosNuevos.getEstado().trim().toUpperCase());
         }
 
-        libroExistente.setTitulo(datosNuevos.getTitulo());
-        libroExistente.setIsbn(datosNuevos.getIsbn());
-        libroExistente.setAnioPublicacion(datosNuevos.getAnioPublicacion());
-        libroExistente.setDescripcion(datosNuevos.getDescripcion());
-        libroExistente.setPrecioLibro(datosNuevos.getPrecioLibro());
-        libroExistente.setStock(datosNuevos.getStock());
-        libroExistente.setEstado(datosNuevos.getEstado());
-
+        sincronizarEstadoPorStock(libroExistente);
         return libroRepository.save(libroExistente);
     }
 
@@ -91,17 +110,31 @@ public class LibroService {
     }
 
     // 6. Consultar disponibilidad y actualizar inventario (Stock)
-    public Libro actualizarStock(Long id, Integer nuevoStock) {
+    public boolean estaDisponible(Long id) {
         Libro libro = obtenerPorId(id);
-        if (nuevoStock < 0) {
+        return libro.getStock() != null
+                && libro.getStock() > 0
+                && "DISPONIBLE".equalsIgnoreCase(libro.getEstado());
+    }
+
+    public Libro actualizarStock(Long id, Integer nuevoStock) {
+        if (nuevoStock == null || nuevoStock < 0) {
             throw new RuntimeException("Error: El stock no puede ser negativo.");
         }
+        Libro libro = obtenerPorId(id);
         libro.setStock(nuevoStock);
-        if (nuevoStock == 0) {
+        sincronizarEstadoPorStock(libro);
+        return libroRepository.save(libro);
+    }
+
+    private void sincronizarEstadoPorStock(Libro libro) {
+        if (libro.getStock() == null || libro.getStock() < 0) {
+            throw new RuntimeException("Error: El stock del libro no puede ser negativo.");
+        }
+        if (libro.getStock() == 0) {
             libro.setEstado("AGOTADO");
-        } else if (libro.getEstado().equals("AGOTADO") && nuevoStock > 0) {
+        } else if ("AGOTADO".equalsIgnoreCase(libro.getEstado()) || libro.getEstado() == null || libro.getEstado().isBlank()) {
             libro.setEstado("DISPONIBLE");
         }
-        return libroRepository.save(libro);
     }
 }

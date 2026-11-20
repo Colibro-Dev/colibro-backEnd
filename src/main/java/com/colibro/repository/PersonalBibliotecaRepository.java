@@ -1,0 +1,11 @@
+package com.colibro.repository;
+
+import com.colibro.model.PersonalBiblioteca;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface PersonalBibliotecaRepository extends JpaRepository<PersonalBiblioteca, Long> {
+    List<PersonalBiblioteca> findByIdBiblioteca(Long idBiblioteca);
+    List<PersonalBiblioteca> findByIdUsuario(Long idUsuario);
+}
