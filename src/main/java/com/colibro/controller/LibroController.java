@@ -71,4 +71,10 @@ public class LibroController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }
     }
+
+    @PatchMapping("/{id}/agregar-stock")
+    public ResponseEntity<Libro> agregarStock(@PathVariable Long id,
+            @RequestParam Integer cantidad) {
+        return ResponseEntity.ok(libroService.agregarStock(id, cantidad));
+    }
 }

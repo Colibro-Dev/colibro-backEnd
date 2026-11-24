@@ -18,7 +18,8 @@ public class PersonalBibliotecaController {
 
     @PostMapping
     public ResponseEntity<PersonalBiblioteca> crear(@RequestBody PersonalBiblioteca personal) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(personalBibliotecaService.registrar(personal));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(personalBibliotecaService.registrarPersonal(personal));
     }
 
     @GetMapping
@@ -37,13 +38,14 @@ public class PersonalBibliotecaController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<PersonalBiblioteca> actualizar(@PathVariable Long id, @RequestBody PersonalBiblioteca datos) {
-        return ResponseEntity.ok(personalBibliotecaService.actualizar(id, datos));
+    public ResponseEntity<PersonalBiblioteca> actualizar(@PathVariable Long id,
+                                                         @RequestBody PersonalBiblioteca datos) {
+        return ResponseEntity.ok(personalBibliotecaService.actualizarPersonal(id, datos));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        personalBibliotecaService.eliminar(id);
+        personalBibliotecaService.eliminarPersonal(id);
         return ResponseEntity.noContent().build();
     }
 }

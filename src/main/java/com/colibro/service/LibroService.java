@@ -137,4 +137,21 @@ public class LibroService {
             libro.setEstado("DISPONIBLE");
         }
     }
+
+public Libro agregarStock(Long id, Integer cantidadAgregar) {
+    if (cantidadAgregar == null || cantidadAgregar <= 0) {
+        throw new RuntimeException("Error: La cantidad a agregar debe ser mayor que 0.");
+    }
+
+    Libro libro = libroRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Error: No se encontró el libro con ID " + id));
+
+    int stockActual = libro.getStock() != null ? libro.getStock() : 0;
+    int nuevoStock = stockActual + cantidadAgregar;
+
+    libro.setStock(nuevoStock);
+    libro.setEstado(nuevoStock > 0 ? "DISPONIBLE" : "AGOTADO");
+
+    return libroRepository.save(libro);
+}
 }
