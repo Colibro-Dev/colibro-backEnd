@@ -64,4 +64,10 @@ public class UserService {
         return userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
     }
+
+public void eliminarUsuario(Long id) {
+    User usuario = userRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Error: No se encontró el usuario con ID " + id));
+    userRepository.delete(usuario);
+}
 }

@@ -110,4 +110,9 @@ public class BibliotecaService {
         biblioteca.setEstado(estadoUpper);
         return bibliotecaRepository.save(biblioteca);
     }
+
+    public void eliminarBiblioteca(Long id) {
+        Biblioteca biblioteca = obtenerPorId(id);
+        bibliotecaRepository.delete(biblioteca);
+}
 }

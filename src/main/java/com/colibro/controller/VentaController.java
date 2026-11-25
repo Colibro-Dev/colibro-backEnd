@@ -44,4 +44,10 @@ public class VentaController {
     public ResponseEntity<List<Venta>> listarPorBiblioteca(@PathVariable Long idBiblioteca) {
         return ResponseEntity.ok(ventaService.listarPorBiblioteca(idBiblioteca));
     }
+
+    @DeleteMapping("/{id}")
+public ResponseEntity<Void> eliminarVenta(@PathVariable Long id) {
+    ventaService.eliminarVenta(id);
+    return ResponseEntity.noContent().build();
+}
 }

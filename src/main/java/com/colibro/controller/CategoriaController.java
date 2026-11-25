@@ -29,4 +29,19 @@ public class CategoriaController {
     public ResponseEntity<List<Categoria>> listar() {
         return ResponseEntity.ok(categoriaService.listarTodas());
     }
+
+    @GetMapping("/{id}")
+public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
+    try {
+        return ResponseEntity.ok(categoriaService.obtenerPorId(id));
+    } catch (RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+    }
+}
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminarCategoria(@PathVariable Long id) {
+        categoriaService.eliminarCategoria(id);
+        return ResponseEntity.noContent().build();
+    }
 }

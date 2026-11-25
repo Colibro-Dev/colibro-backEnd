@@ -154,4 +154,10 @@ public Libro agregarStock(Long id, Integer cantidadAgregar) {
 
     return libroRepository.save(libro);
 }
+
+public void eliminarLibro(Long id) {
+    Libro libro = libroRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Error: No se encontró el libro con ID " + id));
+    libroRepository.delete(libro);
+}
 }

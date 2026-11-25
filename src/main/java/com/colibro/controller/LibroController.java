@@ -77,4 +77,10 @@ public class LibroController {
             @RequestParam Integer cantidad) {
         return ResponseEntity.ok(libroService.agregarStock(id, cantidad));
     }
+
+    @DeleteMapping("/{id}")
+public ResponseEntity<Void> eliminarLibro(@PathVariable Long id) {
+    libroService.eliminarLibro(id);
+    return ResponseEntity.noContent().build();
+}
 }

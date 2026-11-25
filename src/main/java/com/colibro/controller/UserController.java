@@ -32,4 +32,10 @@ public class UserController {
     public ResponseEntity<User> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(userService.buscarPorId(id));
     }
+
+@DeleteMapping("/{id}")
+public ResponseEntity<Void> eliminarUsuario(@PathVariable Long id) {
+    userService.eliminarUsuario(id);
+    return ResponseEntity.noContent().build();
+}
 }

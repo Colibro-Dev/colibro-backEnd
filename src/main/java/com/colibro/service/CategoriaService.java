@@ -28,4 +28,9 @@ public class CategoriaService {
         return categoriaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Error: Categoría no encontrada con ID: " + id));
     }
+
+    public void eliminarCategoria(Long id) {
+        Categoria categoria = obtenerPorId(id);
+        categoriaRepository.delete(categoria);
+    }
 }

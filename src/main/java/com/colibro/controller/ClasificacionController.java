@@ -25,8 +25,23 @@ public class ClasificacionController {
         }
     }
 
+    @GetMapping("/{id}")
+public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
+    try {
+        return ResponseEntity.ok(clasificacionService.obtenerPorId(id));
+    } catch (RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+    }
+}
+
     @GetMapping
     public ResponseEntity<List<Clasificacion>> listar() {
         return ResponseEntity.ok(clasificacionService.listarTodas());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminarClasificacion(@PathVariable Long id) {
+        clasificacionService.eliminarClasificacion(id);
+        return ResponseEntity.noContent().build();
     }
 }

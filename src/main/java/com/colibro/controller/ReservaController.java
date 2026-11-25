@@ -53,4 +53,10 @@ public class ReservaController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }
     }
+
+    @DeleteMapping("/{id}")
+public ResponseEntity<Void> eliminarReserva(@PathVariable Long id) {
+    reservaService.eliminarReserva(id);
+    return ResponseEntity.noContent().build();
+}
 }

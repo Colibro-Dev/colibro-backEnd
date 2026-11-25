@@ -109,4 +109,10 @@ public class ReservaService {
         }
         return reserva;
     }
+
+    public void eliminarReserva(Long id) {
+    Reserva reserva = reservaRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Error: No se encontró la reserva con ID " + id));
+    reservaRepository.delete(reserva);
+}
 }

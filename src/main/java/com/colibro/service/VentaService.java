@@ -88,4 +88,10 @@ public class VentaService {
     public List<Venta> listarPorBiblioteca(Long idBiblioteca) {
         return ventaRepository.findByIdBiblioteca(idBiblioteca);
     }
+
+    public void eliminarVenta(Long id) {
+    Venta venta = ventaRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Error: No se encontró la venta con ID " + id));
+    ventaRepository.delete(venta);
+}
 }

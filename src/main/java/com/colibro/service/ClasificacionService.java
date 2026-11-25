@@ -28,4 +28,9 @@ public class ClasificacionService {
         return clasificacionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Error: Clasificación no encontrada con ID: " + id));
     }
+
+    public void eliminarClasificacion(Long id) {
+        Clasificacion clasificacion = obtenerPorId(id);
+        clasificacionRepository.delete(clasificacion);
+    }
 }
