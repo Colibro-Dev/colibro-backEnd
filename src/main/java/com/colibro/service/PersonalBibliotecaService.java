@@ -32,21 +32,45 @@ public class PersonalBibliotecaService {
         if (!bibliotecaRepository.existsById(personal.getIdBiblioteca())) {
             throw new RuntimeException("Error: No se encontró la biblioteca con ID " + personal.getIdBiblioteca());
         }
-        if (!userRepository.existsById(personal.getIdUsuario())) {
-            throw new RuntimeException("Error: No se encontró el usuario con ID " + personal.getIdUsuario());
+        var usuario = userRepository.findById(personal.getIdUsuario())
+                .orElseThrow(() -> new RuntimeException(
+                        "Error: No se encontró el usuario con ID " + personal.getIdUsuario()
+                ));
+
+        if (!usuario.getIdRol().equals(2L)) {
+            throw new RuntimeException(
+                    "Error: Solo los usuarios con rol EMPLEADO pueden asignarse a una biblioteca."
+            );
         }
 
         personal.setCargo(personal.getCargo().trim());
+
         if (personal.getEstado() == null || personal.getEstado().isBlank()) {
             personal.setEstado("ACTIVO");
         } else {
-            personal.setEstado(personal.getEstado().trim().toUpperCase());
+            String estadoUpper = personal.getEstado().trim().toUpperCase();
+
+            if (!estadoUpper.equals("ACTIVO") && !estadoUpper.equals("INACTIVO")) {
+                throw new RuntimeException(
+                        "Error: El estado debe ser 'ACTIVO' o 'INACTIVO'."
+                );
+            }
+
+            personal.setEstado(estadoUpper);
         }
         if (personal.getFechaAsignacion() == null) {
             personal.setFechaAsignacion(LocalDate.now());
         }
-
+        if (personalBibliotecaRepository.existsByIdUsuarioAndIdBiblioteca(
+                personal.getIdUsuario(),
+                personal.getIdBiblioteca())) {
+            throw new RuntimeException(
+                    "Error: El empleado ya está asignado a esta biblioteca."
+            );
+        }
         return personalBibliotecaRepository.save(personal);
+
+        
     }
 
     // READ ALL
@@ -71,7 +95,19 @@ public class PersonalBibliotecaService {
     // UPDATE
     public PersonalBiblioteca actualizarPersonal(Long id, PersonalBiblioteca datos) {
         PersonalBiblioteca existente = obtenerPorId(id);
+        
+        Long nuevoIdUsuario = datos.getIdUsuario() != null
+                ? datos.getIdUsuario() : existente.getIdUsuario();
 
+        Long nuevaIdBiblioteca = datos.getIdBiblioteca() != null
+                ? datos.getIdBiblioteca() : existente.getIdBiblioteca();
+
+        if (personalBibliotecaRepository.existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(
+                nuevoIdUsuario, nuevaIdBiblioteca, id)) {
+            throw new RuntimeException(
+                    "Error: El empleado ya está asignado a esta biblioteca."
+            );
+        }
         if (datos.getIdBiblioteca() != null) {
             if (!bibliotecaRepository.existsById(datos.getIdBiblioteca())) {
                 throw new RuntimeException("Error: No se encontró la biblioteca con ID " + datos.getIdBiblioteca());
@@ -79,9 +115,17 @@ public class PersonalBibliotecaService {
             existente.setIdBiblioteca(datos.getIdBiblioteca());
         }
         if (datos.getIdUsuario() != null) {
-            if (!userRepository.existsById(datos.getIdUsuario())) {
-                throw new RuntimeException("Error: No se encontró el usuario con ID " + datos.getIdUsuario());
+            var usuario = userRepository.findById(datos.getIdUsuario())
+                    .orElseThrow(() -> new RuntimeException(
+                            "Error: No se encontró el usuario con ID " + datos.getIdUsuario()
+                    ));
+
+            if (!usuario.getIdRol().equals(2L)) {
+                throw new RuntimeException(
+                        "Error: Solo los usuarios con rol EMPLEADO pueden asignarse a una biblioteca."
+                );
             }
+
             existente.setIdUsuario(datos.getIdUsuario());
         }
         if (datos.getCargo() != null && !datos.getCargo().isBlank()) {
