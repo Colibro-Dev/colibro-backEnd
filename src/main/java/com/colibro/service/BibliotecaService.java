@@ -113,6 +113,7 @@ public class BibliotecaService {
 
     public void eliminarBiblioteca(Long id) {
         Biblioteca biblioteca = obtenerPorId(id);
-        bibliotecaRepository.delete(biblioteca);
+        biblioteca.setEstado("INACTIVO");
+        bibliotecaRepository.save(biblioteca);
 }
 }

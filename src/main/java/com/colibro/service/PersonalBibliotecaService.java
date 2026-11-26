@@ -154,7 +154,8 @@ public class PersonalBibliotecaService {
     // DELETE
     public void eliminarPersonal(Long id) {
         PersonalBiblioteca existente = obtenerPorId(id);
-        personalBibliotecaRepository.delete(existente);
+        existente.setEstado("INACTIVO");
+        personalBibliotecaRepository.save(existente);
     }
 
     private void validarRolAsignable(Long idRol) {

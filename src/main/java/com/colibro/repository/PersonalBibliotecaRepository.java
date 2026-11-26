@@ -13,6 +13,19 @@ public interface PersonalBibliotecaRepository extends JpaRepository<PersonalBibl
         Long idBiblioteca
     );
 
+    boolean existsByIdUsuarioAndIdBibliotecaAndEstadoIgnoreCase(
+            Long idUsuario,
+            Long idBiblioteca,
+            String estado
+    );
+
+    boolean existsByIdPersonalAndIdUsuarioAndIdBibliotecaAndEstadoIgnoreCase(
+            Long idPersonal,
+            Long idUsuario,
+            Long idBiblioteca,
+            String estado
+    );
+
     boolean existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(
             Long idUsuario,
             Long idBiblioteca,

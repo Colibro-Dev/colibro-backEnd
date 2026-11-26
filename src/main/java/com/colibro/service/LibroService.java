@@ -2,6 +2,9 @@ package com.colibro.service;
 
 import com.colibro.model.Libro;
 import com.colibro.repository.LibroRepository;
+import com.colibro.repository.ReservaRepository;
+import com.colibro.repository.PrestamoRepository;
+import com.colibro.repository.VentaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +17,9 @@ import java.util.List;
 public class LibroService {
 
     private final LibroRepository libroRepository;
+    private final ReservaRepository reservaRepository;
+    private final PrestamoRepository prestamoRepository;
+    private final VentaRepository ventaRepository;
 
     // 1. Registrar libro con restricciones (ISBN único, precio > 0, stock >= 0, campos obligatorios)
     public Libro registrarLibro(Libro libro) {
@@ -128,6 +134,7 @@ public class LibroService {
     }
 
     private void sincronizarEstadoPorStock(Libro libro) {
+        if ("INACTIVO".equalsIgnoreCase(libro.getEstado())) return;
         if (libro.getStock() == null || libro.getStock() < 0) {
             throw new RuntimeException("Error: El stock del libro no puede ser negativo.");
         }
@@ -158,6 +165,14 @@ public Libro agregarStock(Long id, Integer cantidadAgregar) {
 public void eliminarLibro(Long id) {
     Libro libro = libroRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Error: No se encontró el libro con ID " + id));
+    boolean hasHistory = reservaRepository.existsByIdLibro(id)
+            || prestamoRepository.existsByIdLibro(id)
+            || ventaRepository.existsByIdLibro(id);
+    if (hasHistory) {
+        libro.setEstado("INACTIVO");
+        libroRepository.save(libro);
+        return;
+    }
     libroRepository.delete(libro);
 }
 }

@@ -12,4 +12,5 @@ public interface VentaRepository extends JpaRepository<Venta, Long> {
     // Filtros por biblioteca o libro si los necesitas
     List<Venta> findByIdBiblioteca(Long idBiblioteca);
     List<Venta> findByIdLibro(Long idLibro);
+    boolean existsByIdLibro(Long idLibro);
 }

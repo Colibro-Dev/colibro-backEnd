@@ -17,4 +17,6 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
 
     // Consulta para buscar reservas por estado
     List<Reserva> findByEstado(String estado);
+
+    boolean existsByIdLibro(Long idLibro);
 }

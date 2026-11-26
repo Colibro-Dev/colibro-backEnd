@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -17,6 +18,7 @@ public class LibroController {
     private final LibroService libroService;
 
     @PostMapping
+    @PreAuthorize("@roleAccess.canManageLibrary(authentication, #libro.idBiblioteca)")
     public ResponseEntity<?> crearLibro(@RequestBody Libro libro) {
         try {
             return new ResponseEntity<>(libroService.registrarLibro(libro), HttpStatus.CREATED);
@@ -40,6 +42,7 @@ public class LibroController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@roleAccess.canManageBook(authentication, #id)")
     public ResponseEntity<?> actualizarLibro(@PathVariable Long id, @RequestBody Libro libro) {
         try {
             return ResponseEntity.ok(libroService.actualizarLibro(id, libro));
@@ -64,6 +67,7 @@ public class LibroController {
     }
 
     @PatchMapping("/{id}/stock")
+    @PreAuthorize("@roleAccess.canManageBook(authentication, #id)")
     public ResponseEntity<?> actualizarStock(@PathVariable Long id, @RequestParam Integer stock) {
         try {
             return ResponseEntity.ok(libroService.actualizarStock(id, stock));
@@ -73,12 +77,14 @@ public class LibroController {
     }
 
     @PatchMapping("/{id}/agregar-stock")
+    @PreAuthorize("@roleAccess.canManageBook(authentication, #id)")
     public ResponseEntity<Libro> agregarStock(@PathVariable Long id,
             @RequestParam Integer cantidad) {
         return ResponseEntity.ok(libroService.agregarStock(id, cantidad));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL') or (@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_BIBLIOTECA') and @roleAccess.canManageBook(authentication, #id))")
 public ResponseEntity<Void> eliminarLibro(@PathVariable Long id) {
     libroService.eliminarLibro(id);
     return ResponseEntity.noContent().build();

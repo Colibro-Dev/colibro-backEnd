@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -17,6 +18,7 @@ public class VentaController {
     private final VentaService ventaService;
 
     @PostMapping
+    @PreAuthorize("@roleAccess.canManageSale(authentication, #venta.idBiblioteca, #venta.idPersonal)")
     public ResponseEntity<?> crearVenta(@RequestBody Venta venta) {
         try {
             Venta nuevaVenta = ventaService.registrarVenta(venta);
@@ -27,11 +29,13 @@ public class VentaController {
     }
 
     @GetMapping
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<List<Venta>> listarVentas() {
         return ResponseEntity.ok(ventaService.listarTodas());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@roleAccess.canAccessSale(authentication, #id)")
     public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
         try {
             return ResponseEntity.ok(ventaService.obtenerPorId(id));
@@ -41,11 +45,13 @@ public class VentaController {
     }
 
     @GetMapping("/biblioteca/{idBiblioteca}")
+    @PreAuthorize("@roleAccess.canManageLibrary(authentication, #idBiblioteca)")
     public ResponseEntity<List<Venta>> listarPorBiblioteca(@PathVariable Long idBiblioteca) {
         return ResponseEntity.ok(ventaService.listarPorBiblioteca(idBiblioteca));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("denyAll()")
 public ResponseEntity<Void> eliminarVenta(@PathVariable Long id) {
     ventaService.eliminarVenta(id);
     return ResponseEntity.noContent().build();

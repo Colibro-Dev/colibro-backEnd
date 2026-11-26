@@ -5,6 +5,7 @@ import com.colibro.service.ClasificacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,6 +18,7 @@ public class ClasificacionController {
     private final ClasificacionService clasificacionService;
 
     @PostMapping
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<?> crearClasificacion(@RequestBody Clasificacion clasificacion) {
         try {
             return new ResponseEntity<>(clasificacionService.registrarClasificacion(clasificacion), HttpStatus.CREATED);
@@ -40,6 +42,7 @@ public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<Void> eliminarClasificacion(@PathVariable Long id) {
         clasificacionService.eliminarClasificacion(id);
         return ResponseEntity.noContent().build();

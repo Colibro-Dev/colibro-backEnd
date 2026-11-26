@@ -2,12 +2,14 @@
 package com.colibro.controller;
 
 import com.colibro.controller.dto.UserRegistrationRequest;
+import com.colibro.controller.dto.UserProfileUpdateRequest;
 import com.colibro.model.User;
 import com.colibro.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -33,16 +35,27 @@ public class UserController {
     }
 
     @GetMapping
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<List<User>> listarUsuarios() {
         return ResponseEntity.ok(userService.listarUsuarios());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@roleAccess.canViewUser(authentication, #id)")
     public ResponseEntity<User> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(userService.buscarPorId(id));
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("@roleAccess.canEditUser(authentication, #id)")
+    public ResponseEntity<User> actualizarPerfil(
+            @PathVariable Long id,
+            @RequestBody UserProfileUpdateRequest request) {
+        return ResponseEntity.ok(userService.actualizarPerfil(id, request));
+    }
+
 @DeleteMapping("/{id}")
+@PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
 public ResponseEntity<Void> eliminarUsuario(@PathVariable Long id) {
     userService.desactivarUsuario(id);
     return ResponseEntity.noContent().build();

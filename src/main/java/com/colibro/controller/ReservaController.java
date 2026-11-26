@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -17,6 +18,7 @@ public class ReservaController {
     private final ReservaService reservaService;
 
     @PostMapping
+    @PreAuthorize("@roleAccess.canCreateReservation(authentication, #reserva.idUsuario, #reserva.idLibro)")
     public ResponseEntity<?> crearReserva(@RequestBody Reserva reserva) {
         try {
             Reserva nuevaReserva = reservaService.registrarReserva(reserva);
@@ -27,11 +29,13 @@ public class ReservaController {
     }
 
     @GetMapping
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<List<Reserva>> listarReservas() {
         return ResponseEntity.ok(reservaService.listarTodas());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@roleAccess.canAccessReservation(authentication, #id)")
     public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
         try {
             return ResponseEntity.ok(reservaService.obtenerPorId(id));
@@ -41,11 +45,13 @@ public class ReservaController {
     }
 
     @GetMapping("/usuario/{idUsuario}")
+    @PreAuthorize("@roleAccess.canViewUser(authentication, #idUsuario)")
     public ResponseEntity<List<Reserva>> listarPorUsuario(@PathVariable Long idUsuario) {
         return ResponseEntity.ok(reservaService.listarPorUsuario(idUsuario));
     }
 
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("@roleAccess.canManageReservation(authentication, #id)")
     public ResponseEntity<?> actualizarEstado(@PathVariable Long id, @RequestParam String estado) {
         try {
             return ResponseEntity.ok(reservaService.actualizarEstadoReserva(id, estado));
@@ -55,6 +61,7 @@ public class ReservaController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("denyAll()")
 public ResponseEntity<Void> eliminarReserva(@PathVariable Long id) {
     reservaService.eliminarReserva(id);
     return ResponseEntity.noContent().build();

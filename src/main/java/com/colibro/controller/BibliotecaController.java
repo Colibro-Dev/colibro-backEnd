@@ -5,6 +5,7 @@ import com.colibro.service.BibliotecaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,6 +18,7 @@ public class BibliotecaController {
     private final BibliotecaService bibliotecaService;
 
     @PostMapping
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<?> crearBiblioteca(@RequestBody Biblioteca biblioteca) {
         try {
             Biblioteca nuevaBiblioteca = bibliotecaService.registrarBiblioteca(biblioteca);
@@ -41,6 +43,7 @@ public class BibliotecaController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<?> actualizarBiblioteca(@PathVariable Long id, @RequestBody Biblioteca biblioteca) {
         try {
             return ResponseEntity.ok(bibliotecaService.actualizarBiblioteca(id, biblioteca));
@@ -50,6 +53,7 @@ public class BibliotecaController {
     }
 
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<?> cambiarEstado(@PathVariable Long id, @RequestParam String estado) {
         try {
             return ResponseEntity.ok(bibliotecaService.cambiarEstado(id, estado));
@@ -59,6 +63,7 @@ public class BibliotecaController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<Void> eliminarBiblioteca(@PathVariable Long id) {
         bibliotecaService.eliminarBiblioteca(id);
         return ResponseEntity.noContent().build();

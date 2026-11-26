@@ -1,5 +1,6 @@
 package com.colibro.service;
 
+import com.colibro.controller.dto.UserProfileUpdateRequest;
 import com.colibro.model.User;
 import com.colibro.model.RolColibro;
 import com.colibro.repository.UserRepository;
@@ -32,7 +33,20 @@ public class UserService {
 
     public User registrarUsuario(User user) {
 
-        if (userRepository.existsByCorreo(user.getCorreo())) {
+        if (user == null || isBlank(user.getNombre()) || isBlank(user.getApellido())
+                || isBlank(user.getCorreo()) || isBlank(user.getContrasena())
+                || isBlank(user.getIdentificacion())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Nombre, apellido, correo, contraseña e identificación son obligatorios.");
+        }
+
+        user.setNombre(user.getNombre().trim());
+        user.setApellido(user.getApellido().trim());
+        user.setCorreo(user.getCorreo().trim());
+        user.setIdentificacion(user.getIdentificacion().trim());
+        if (user.getTelefono() != null) user.setTelefono(user.getTelefono().trim());
+
+        if (userRepository.findByCorreoIgnoreCase(user.getCorreo()).isPresent()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "El correo ya está registrado"
@@ -58,13 +72,39 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
     public List<User> listarUsuarios() {
         return userRepository.findAll();
     }
 
     public User buscarPorId(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
+    }
+
+    public User actualizarPerfil(Long id, UserProfileUpdateRequest request) {
+        if (request == null || request.nombre() == null || request.nombre().isBlank()
+                || request.apellido() == null || request.apellido().isBlank()
+                || request.correo() == null || request.correo().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Nombre, apellido y correo son obligatorios.");
+        }
+        User user = buscarPorId(id);
+        String email = request.correo().trim();
+        userRepository.findByCorreoIgnoreCase(email)
+                .filter(other -> !other.getIdUsuario().equals(id))
+                .ifPresent(other -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado.");
+                });
+        user.setNombre(request.nombre().trim());
+        user.setApellido(request.apellido().trim());
+        user.setCorreo(email);
+        user.setTelefono(request.telefono() == null || request.telefono().isBlank()
+                ? null : request.telefono().trim());
+        return userRepository.save(user);
     }
 
 public void desactivarUsuario(Long id) {

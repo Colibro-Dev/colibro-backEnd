@@ -1,0 +1,86 @@
+{
+  "info": {
+    "_postman_id": "9ac489c0-9fd2-4d27-8747-f6f266c9d2d5",
+    "name": "Colibro - JWT y permisos por rol",
+    "description": "Pruebas manuales del backend Colibro. Configura primero el entorno Colibro Local. Los endpoints POST de aprovisionamiento crean usuarios en la base de datos conectada: ejecútalos solo cuando quieras crear esas cuentas.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{tokenGeneral}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "1. Catálogos públicos (sin token)",
+      "item": [
+        { "name": "Listar roles", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/roles", "auth": { "type": "noauth" } } },
+        { "name": "Listar permisos por rol", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/permisos", "auth": { "type": "noauth" } } },
+        { "name": "Permisos - Administrador general (ID 1)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/permisos/1", "auth": { "type": "noauth" } } },
+        { "name": "Permisos - Administrador biblioteca (ID 2)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/permisos/2", "auth": { "type": "noauth" } } },
+        { "name": "Permisos - Funcionario (ID 3)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/permisos/3", "auth": { "type": "noauth" } } },
+        { "name": "Permisos - Usuario (ID 4)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/permisos/4", "auth": { "type": "noauth" } } },
+        { "name": "Consultar libros", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/libros", "auth": { "type": "noauth" } } },
+        { "name": "Consultar bibliotecas", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/bibliotecas", "auth": { "type": "noauth" } } }
+      ]
+    },
+    {
+      "name": "2. Autenticación - ingresar con cada rol",
+      "item": [
+        {
+          "name": "Login Administrador General",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login responde 200', function () { pm.response.to.have.status(200); });", "if (pm.response.code === 200) { const data = pm.response.json(); pm.environment.set('tokenGeneral', data.accessToken); pm.environment.set('adminGeneralId', data.userId); pm.environment.set('roleNameGeneral', data.roleName); }"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"correo\": \"{{adminGeneralEmail}}\",\n  \"contrasena\": \"{{adminGeneralPassword}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/login", "auth": { "type": "noauth" } }
+        },
+        {
+          "name": "Login Administrador Biblioteca",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login responde 200', function () { pm.response.to.have.status(200); });", "if (pm.response.code === 200) { const data = pm.response.json(); pm.environment.set('tokenBiblioteca', data.accessToken); pm.environment.set('adminBibliotecaId', data.userId); pm.environment.set('roleNameBiblioteca', data.roleName); }"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"correo\": \"{{adminBibliotecaEmail}}\",\n  \"contrasena\": \"{{adminBibliotecaPassword}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/login", "auth": { "type": "noauth" } }
+        },
+        {
+          "name": "Login Funcionario",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login responde 200', function () { pm.response.to.have.status(200); });", "if (pm.response.code === 200) { const data = pm.response.json(); pm.environment.set('tokenFuncionario', data.accessToken); pm.environment.set('funcionarioId', data.userId); pm.environment.set('roleNameFuncionario', data.roleName); }"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"correo\": \"{{funcionarioEmail}}\",\n  \"contrasena\": \"{{funcionarioPassword}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/login", "auth": { "type": "noauth" } }
+        },
+        {
+          "name": "Login Usuario",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login responde 200', function () { pm.response.to.have.status(200); });", "if (pm.response.code === 200) { const data = pm.response.json(); pm.environment.set('tokenUsuario', data.accessToken); pm.environment.set('usuarioId', data.userId); pm.environment.set('roleNameUsuario', data.roleName); }"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"correo\": \"{{usuarioEmail}}\",\n  \"contrasena\": \"{{usuarioPassword}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/login", "auth": { "type": "noauth" } }
+        }
+      ]
+    },
+    {
+      "name": "3. Autenticación y propiedad",
+      "item": [
+        { "name": "Sin token - lista usuarios (esperado 401)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sin token devuelve 401', function () { pm.response.to.have.status(401); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/usuarios", "auth": { "type": "noauth" } } },
+        { "name": "Administrador General - lista usuarios (esperado 200)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Administrador general puede listar usuarios', function () { pm.response.to.have.status(200); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/usuarios", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenGeneral}}", "type": "string" }] } } },
+        { "name": "Usuario - consultar su propio perfil (esperado 200)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Usuario puede consultar su perfil', function () { pm.response.to.have.status(200); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenUsuario}}", "type": "string" }] } } },
+        { "name": "Usuario - consultar perfil ajeno (esperado 403)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('No puede consultar perfil ajeno', function () { pm.response.to.have.status(403); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/usuarios/{{otroUsuarioId}}", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenUsuario}}", "type": "string" }] } } },
+        { "name": "Usuario - lista global (esperado 403)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Usuario normal no puede listar a todos', function () { pm.response.to.have.status(403); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/usuarios", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenUsuario}}", "type": "string" }] } } }
+      ]
+    },
+    {
+      "name": "4. Alcance por biblioteca",
+      "item": [
+        { "name": "Administrador Biblioteca - biblioteca asignada (esperado 200)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Accede a biblioteca asignada', function () { pm.response.to.have.status(200); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/bibliotecas/{{bibliotecaAsignadaId}}/usuarios", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenBiblioteca}}", "type": "string" }] } } },
+        { "name": "Administrador Biblioteca - biblioteca no asignada (esperado 403)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('No accede a biblioteca no asignada', function () { pm.response.to.have.status(403); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/bibliotecas/{{bibliotecaNoAsignadaId}}/usuarios", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenBiblioteca}}", "type": "string" }] } } },
+        { "name": "Funcionario - su biblioteca asignada (esperado 200)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Accede a su biblioteca asignada', function () { pm.response.to.have.status(200); });"] } }], "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/bibliotecas/{{bibliotecaFuncionarioId}}/usuarios", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenFuncionario}}", "type": "string" }] } } }
+      ]
+    },
+    {
+      "name": "5. Creación opcional - ESCRIBE EN LA BASE DE DATOS",
+      "description": "Solo ejecutar si quieres crear cuentas reales. Utiliza correo e identificación que no existan. Las contraseñas se envían al backend y se guardan cifradas con BCrypt.",
+      "item": [
+        { "name": "Crear administrador de biblioteca (solo General, 201)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"user\": {\n    \"nombre\": \"AdminBiblioteca\",\n    \"apellido\": \"Prueba\",\n    \"correo\": \"{{nuevoAdminBibliotecaEmail}}\",\n    \"contrasena\": \"{{nuevaCuentaPassword}}\",\n    \"identificacion\": \"{{nuevaAdminBibliotecaIdentificacion}}\"\n  },\n  \"libraryIds\": [{{bibliotecaAsignadaId}}]\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/usuarios/administradores-biblioteca" } },
+        { "name": "Crear funcionario (General o Admin Biblioteca dentro de su alcance, 201)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"user\": {\n    \"nombre\": \"Funcionario\",\n    \"apellido\": \"Prueba\",\n    \"correo\": \"{{nuevoFuncionarioEmail}}\",\n    \"contrasena\": \"{{nuevaCuentaPassword}}\",\n    \"identificacion\": \"{{nuevoFuncionarioIdentificacion}}\"\n  },\n  \"libraryId\": {{bibliotecaAsignadaId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/usuarios/funcionarios" } },
+        { "name": "Crear usuario presencial (staff, siempre rol Usuario, 201)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"user\": {\n    \"nombre\": \"Usuario\",\n    \"apellido\": \"Prueba\",\n    \"correo\": \"{{nuevoUsuarioEmail}}\",\n    \"contrasena\": \"{{nuevaCuentaPassword}}\",\n    \"identificacion\": \"{{nuevoUsuarioIdentificacion}}\"\n  },\n  \"libraryId\": {{bibliotecaAsignadaId}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/usuarios/presencial" } }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "tokenGeneral", "value": "" },
+    { "key": "tokenBiblioteca", "value": "" },
+    { "key": "tokenFuncionario", "value": "" },
+    { "key": "tokenUsuario", "value": "" }
+  ]
+}

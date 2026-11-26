@@ -5,6 +5,7 @@ import com.colibro.service.CategoriaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,6 +18,7 @@ public class CategoriaController {
     private final CategoriaService categoriaService;
 
     @PostMapping
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<?> crearCategoria(@RequestBody Categoria categoria) {
         try {
             return new ResponseEntity<>(categoriaService.registrarCategoria(categoria), HttpStatus.CREATED);
@@ -40,6 +42,7 @@ public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
 }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<Void> eliminarCategoria(@PathVariable Long id) {
         categoriaService.eliminarCategoria(id);
         return ResponseEntity.noContent().build();
