@@ -1,6 +1,7 @@
 package com.colibro.service;
 
 import com.colibro.model.PersonalBiblioteca;
+import com.colibro.model.RolColibro;
 import com.colibro.repository.BibliotecaRepository;
 import com.colibro.repository.PersonalBibliotecaRepository;
 import com.colibro.repository.UserRepository;
@@ -37,11 +38,7 @@ public class PersonalBibliotecaService {
                         "Error: No se encontró el usuario con ID " + personal.getIdUsuario()
                 ));
 
-        if (!usuario.getIdRol().equals(2L)) {
-            throw new RuntimeException(
-                    "Error: Solo los usuarios con rol EMPLEADO pueden asignarse a una biblioteca."
-            );
-        }
+        validarRolAsignable(usuario.getIdRol());
 
         personal.setCargo(personal.getCargo().trim());
 
@@ -68,6 +65,8 @@ public class PersonalBibliotecaService {
                     "Error: El empleado ya está asignado a esta biblioteca."
             );
         }
+        validarUnicaBibliotecaParaFuncionario(
+                usuario.getIdRol(), personal.getIdUsuario(), personal.getEstado(), null);
         return personalBibliotecaRepository.save(personal);
 
         
@@ -120,9 +119,10 @@ public class PersonalBibliotecaService {
                             "Error: No se encontró el usuario con ID " + datos.getIdUsuario()
                     ));
 
-            if (!usuario.getIdRol().equals(2L)) {
+            if (!esRolAsignable(usuario.getIdRol())) {
                 throw new RuntimeException(
-                        "Error: Solo los usuarios con rol EMPLEADO pueden asignarse a una biblioteca."
+                        "Error: Solo usuarios con rol FUNCIONARIO o ADMINISTRADOR_BIBLIOTECA "
+                                + "pueden asignarse a una biblioteca."
                 );
             }
 
@@ -142,6 +142,12 @@ public class PersonalBibliotecaService {
             existente.setFechaAsignacion(datos.getFechaAsignacion());
         }
 
+        var usuarioAsignado = userRepository.findById(existente.getIdUsuario())
+                .orElseThrow(() -> new RuntimeException("Error: Usuario asignado no encontrado."));
+        validarRolAsignable(usuarioAsignado.getIdRol());
+        validarUnicaBibliotecaParaFuncionario(
+                usuarioAsignado.getIdRol(), existente.getIdUsuario(), existente.getEstado(), id);
+
         return personalBibliotecaRepository.save(existente);
     }
 
@@ -149,5 +155,41 @@ public class PersonalBibliotecaService {
     public void eliminarPersonal(Long id) {
         PersonalBiblioteca existente = obtenerPorId(id);
         personalBibliotecaRepository.delete(existente);
+    }
+
+    private void validarRolAsignable(Long idRol) {
+        if (!esRolAsignable(idRol)) {
+            throw new RuntimeException(
+                    "Error: Solo usuarios con rol FUNCIONARIO o ADMINISTRADOR_BIBLIOTECA "
+                            + "pueden asignarse a una biblioteca."
+            );
+        }
+    }
+
+    private boolean esFuncionario(Long idRol) {
+        return RolColibro.FUNCIONARIO.getId().equals(idRol);
+    }
+
+    private boolean esRolAsignable(Long idRol) {
+        return RolColibro.FUNCIONARIO.getId().equals(idRol)
+                || RolColibro.ADMINISTRADOR_BIBLIOTECA.getId().equals(idRol);
+    }
+
+    private void validarUnicaBibliotecaParaFuncionario(
+            Long idRol, Long idUsuario, String estado, Long idPersonalExcluido) {
+        if (!RolColibro.FUNCIONARIO.getId().equals(idRol) || !"ACTIVO".equalsIgnoreCase(estado)) {
+            return;
+        }
+
+        boolean tieneOtraAsignacionActiva = idPersonalExcluido == null
+                ? personalBibliotecaRepository.existsByIdUsuarioAndEstadoIgnoreCase(idUsuario, "ACTIVO")
+                : personalBibliotecaRepository.existsByIdUsuarioAndEstadoIgnoreCaseAndIdPersonalNot(
+                        idUsuario, "ACTIVO", idPersonalExcluido);
+
+        if (tieneOtraAsignacionActiva) {
+            throw new RuntimeException(
+                    "Error: Un funcionario solo puede tener una asignación activa a una biblioteca."
+            );
+        }
     }
 }

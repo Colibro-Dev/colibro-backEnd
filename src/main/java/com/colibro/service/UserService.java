@@ -1,11 +1,12 @@
 package com.colibro.service;
 
 import com.colibro.model.User;
+import com.colibro.model.RolColibro;
 import com.colibro.repository.UserRepository;
 import com.colibro.repository.RoleRepository;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -17,15 +18,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
-    private final BCryptPasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
-            RoleRepository roleRepository) {
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder) {
 
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
-        this.passwordEncoder = new BCryptPasswordEncoder();
+        this.passwordEncoder = passwordEncoder;
     }
 
     public User registrarUsuario(User user) {
@@ -44,11 +46,11 @@ public class UserService {
             );
         }
 
-        if (!roleRepository.existsById(3L)) {
+        if (!roleRepository.existsById(RolColibro.USUARIO.getId())) {
             throw new RuntimeException("El rol USUARIO no existe");
         }
 
-        user.setIdRol(3L);
+        user.setIdRol(RolColibro.USUARIO.getId());
         user.setContrasena(passwordEncoder.encode(user.getContrasena()));
         user.setFechaRegistro(LocalDate.now());
         user.setEstado("ACTIVO");
@@ -65,9 +67,15 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
     }
 
-public void eliminarUsuario(Long id) {
+public void desactivarUsuario(Long id) {
     User usuario = userRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Error: No se encontró el usuario con ID " + id));
-    userRepository.delete(usuario);
+    usuario.setEstado("INACTIVO");
+    userRepository.save(usuario);
+}
+
+/** Mantiene compatibilidad con llamadas anteriores sin borrar el registro. */
+public void eliminarUsuario(Long id) {
+    desactivarUsuario(id);
 }
 }

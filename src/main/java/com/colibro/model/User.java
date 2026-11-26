@@ -3,9 +3,12 @@ package com.colibro.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 @Data
 @Entity
 @Table(name = "usuarios")
@@ -18,6 +21,14 @@ public class User {
 
     @Column(name = "id_rol", nullable = false)
     private Long idRol;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_rol", referencedColumnName = "id_rol", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_usuarios_rol"))
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Role rol;
 
     @Column(name = "nombre", nullable = false)
     private String nombre;

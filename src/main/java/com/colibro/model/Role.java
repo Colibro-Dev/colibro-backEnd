@@ -6,7 +6,9 @@ import lombok.Data;
 
 @Data
 @Entity
-@Table(name = "roles")
+@Table(name = "roles", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_roles_nombre_rol", columnNames = "nombre_rol")
+})
 public class Role {
 
     @Id

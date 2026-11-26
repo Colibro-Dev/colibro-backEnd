@@ -1,6 +1,7 @@
 
 package com.colibro.controller;
 
+import com.colibro.controller.dto.UserRegistrationRequest;
 import com.colibro.model.User;
 import com.colibro.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,15 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    public ResponseEntity<User> registrarUsuario(@RequestBody User user) {
+    public ResponseEntity<User> registrarUsuario(@RequestBody UserRegistrationRequest request) {
+        User user = new User();
+        user.setNombre(request.nombre());
+        user.setApellido(request.apellido());
+        user.setCorreo(request.correo());
+        user.setContrasena(request.contrasena());
+        user.setTelefono(request.telefono());
+        user.setIdentificacion(request.identificacion());
+
         User usuarioRegistrado = userService.registrarUsuario(user);
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioRegistrado);
     }
@@ -35,7 +44,7 @@ public class UserController {
 
 @DeleteMapping("/{id}")
 public ResponseEntity<Void> eliminarUsuario(@PathVariable Long id) {
-    userService.eliminarUsuario(id);
+    userService.desactivarUsuario(id);
     return ResponseEntity.noContent().build();
 }
 }
