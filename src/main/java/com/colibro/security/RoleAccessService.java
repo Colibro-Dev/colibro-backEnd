@@ -79,13 +79,16 @@ public class RoleAccessService {
         if (!canManageLibrary(authentication, libraryId) || targetUserId == null) return false;
         if (hasRole(authentication, RolColibro.ADMINISTRADOR_GENERAL)) {
             return userRepository.findById(targetUserId)
-                    .map(user -> RolColibro.FUNCIONARIO.getId().equals(user.getIdRol())
+                    .map(user -> "ACTIVO".equalsIgnoreCase(user.getEstado())
+                            && (RolColibro.FUNCIONARIO.getId().equals(user.getIdRol())
                             || RolColibro.ADMINISTRADOR_BIBLIOTECA.getId().equals(user.getIdRol()))
+                    )
                     .orElse(false);
         }
         return hasRole(authentication, RolColibro.ADMINISTRADOR_BIBLIOTECA)
                 && userRepository.findById(targetUserId)
-                        .map(user -> RolColibro.FUNCIONARIO.getId().equals(user.getIdRol()))
+                        .map(user -> "ACTIVO".equalsIgnoreCase(user.getEstado())
+                                && RolColibro.FUNCIONARIO.getId().equals(user.getIdRol()))
                         .orElse(false);
     }
 

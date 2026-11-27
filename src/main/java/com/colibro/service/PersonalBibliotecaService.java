@@ -2,195 +2,153 @@ package com.colibro.service;
 
 import com.colibro.model.PersonalBiblioteca;
 import com.colibro.model.RolColibro;
+import com.colibro.model.User;
 import com.colibro.repository.BibliotecaRepository;
 import com.colibro.repository.PersonalBibliotecaRepository;
 import com.colibro.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 public class PersonalBibliotecaService {
 
-    private final PersonalBibliotecaRepository personalBibliotecaRepository;
+    private final PersonalBibliotecaRepository personalRepository;
     private final BibliotecaRepository bibliotecaRepository;
     private final UserRepository userRepository;
 
-    // CREATE
+    public PersonalBibliotecaService(PersonalBibliotecaRepository personalRepository,
+                                     BibliotecaRepository bibliotecaRepository,
+                                     UserRepository userRepository) {
+        this.personalRepository = personalRepository;
+        this.bibliotecaRepository = bibliotecaRepository;
+        this.userRepository = userRepository;
+    }
+
     public PersonalBiblioteca registrarPersonal(PersonalBiblioteca personal) {
-        if (personal.getIdBiblioteca() == null) {
-            throw new RuntimeException("Error: El ID de la biblioteca es obligatorio.");
-        }
-        if (personal.getIdUsuario() == null) {
-            throw new RuntimeException("Error: El ID del usuario es obligatorio.");
-        }
-        if (personal.getCargo() == null || personal.getCargo().isBlank()) {
-            throw new RuntimeException("Error: El cargo es obligatorio.");
+        if (personal == null || personal.getIdBiblioteca() == null || personal.getIdUsuario() == null) {
+            throw badRequest("Los ID de usuario y biblioteca son obligatorios.");
         }
         if (!bibliotecaRepository.existsById(personal.getIdBiblioteca())) {
-            throw new RuntimeException("Error: No se encontró la biblioteca con ID " + personal.getIdBiblioteca());
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Biblioteca no encontrada.");
         }
-        var usuario = userRepository.findById(personal.getIdUsuario())
-                .orElseThrow(() -> new RuntimeException(
-                        "Error: No se encontró el usuario con ID " + personal.getIdUsuario()
-                ));
+        User usuario = buscarUsuario(personal.getIdUsuario());
+        validarUsuarioActivo(usuario);
+        String cargoReal = cargoParaRol(usuario.getIdRol());
+        validarCargo(personal.getCargo(), cargoReal);
 
-        validarRolAsignable(usuario.getIdRol());
-
-        personal.setCargo(personal.getCargo().trim());
-
-        if (personal.getEstado() == null || personal.getEstado().isBlank()) {
-            personal.setEstado("ACTIVO");
-        } else {
-            String estadoUpper = personal.getEstado().trim().toUpperCase();
-
-            if (!estadoUpper.equals("ACTIVO") && !estadoUpper.equals("INACTIVO")) {
-                throw new RuntimeException(
-                        "Error: El estado debe ser 'ACTIVO' o 'INACTIVO'."
-                );
-            }
-
-            personal.setEstado(estadoUpper);
+        String estado = normalizarEstado(personal.getEstado());
+        if (personalRepository.existsByIdUsuarioAndIdBiblioteca(personal.getIdUsuario(), personal.getIdBiblioteca())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El empleado ya está asignado a esta biblioteca.");
         }
-        if (personal.getFechaAsignacion() == null) {
-            personal.setFechaAsignacion(LocalDate.now());
-        }
-        if (personalBibliotecaRepository.existsByIdUsuarioAndIdBiblioteca(
-                personal.getIdUsuario(),
-                personal.getIdBiblioteca())) {
-            throw new RuntimeException(
-                    "Error: El empleado ya está asignado a esta biblioteca."
-            );
-        }
-        validarUnicaBibliotecaParaFuncionario(
-                usuario.getIdRol(), personal.getIdUsuario(), personal.getEstado(), null);
-        return personalBibliotecaRepository.save(personal);
+        validarUnicaBibliotecaParaFuncionario(usuario.getIdRol(), personal.getIdUsuario(), estado, null);
 
-        
+        personal.setCargo(cargoReal);
+        personal.setEstado(estado);
+        if (personal.getFechaAsignacion() == null) personal.setFechaAsignacion(LocalDate.now());
+        return personalRepository.save(personal);
     }
 
-    // READ ALL
     public List<PersonalBiblioteca> listarTodos() {
-        return personalBibliotecaRepository.findAll();
+        return personalRepository.findAll();
     }
 
-    // READ BY ID
     public PersonalBiblioteca obtenerPorId(Long id) {
-        return personalBibliotecaRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Error: No se encontró el personal con ID " + id));
+        return personalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Personal no encontrado."));
     }
 
-    // READ BY BIBLIOTECA
-  public List<PersonalBiblioteca> listarPorBiblioteca(Long idBiblioteca) {
-    if (!bibliotecaRepository.existsById(idBiblioteca)) {
-        throw new RuntimeException("Error: No se encontró la biblioteca con ID " + idBiblioteca);
+    public List<PersonalBiblioteca> listarPorBiblioteca(Long idBiblioteca) {
+        if (idBiblioteca == null || !bibliotecaRepository.existsById(idBiblioteca)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Biblioteca no encontrada.");
+        }
+        return personalRepository.findByIdBiblioteca(idBiblioteca);
     }
-    return personalBibliotecaRepository.findByIdBiblioteca(idBiblioteca);
-}
 
-    // UPDATE
     public PersonalBiblioteca actualizarPersonal(Long id, PersonalBiblioteca datos) {
+        if (datos == null) throw badRequest("El cuerpo de actualización es obligatorio.");
         PersonalBiblioteca existente = obtenerPorId(id);
-        
-        Long nuevoIdUsuario = datos.getIdUsuario() != null
-                ? datos.getIdUsuario() : existente.getIdUsuario();
+        Long nuevoIdUsuario = datos.getIdUsuario() != null ? datos.getIdUsuario() : existente.getIdUsuario();
+        Long nuevaIdBiblioteca = datos.getIdBiblioteca() != null ? datos.getIdBiblioteca() : existente.getIdBiblioteca();
 
-        Long nuevaIdBiblioteca = datos.getIdBiblioteca() != null
-                ? datos.getIdBiblioteca() : existente.getIdBiblioteca();
-
-        if (personalBibliotecaRepository.existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(
-                nuevoIdUsuario, nuevaIdBiblioteca, id)) {
-            throw new RuntimeException(
-                    "Error: El empleado ya está asignado a esta biblioteca."
-            );
+        if (personalRepository.existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(nuevoIdUsuario, nuevaIdBiblioteca, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El empleado ya está asignado a esta biblioteca.");
         }
-        if (datos.getIdBiblioteca() != null) {
-            if (!bibliotecaRepository.existsById(datos.getIdBiblioteca())) {
-                throw new RuntimeException("Error: No se encontró la biblioteca con ID " + datos.getIdBiblioteca());
-            }
-            existente.setIdBiblioteca(datos.getIdBiblioteca());
-        }
-        if (datos.getIdUsuario() != null) {
-            var usuario = userRepository.findById(datos.getIdUsuario())
-                    .orElseThrow(() -> new RuntimeException(
-                            "Error: No se encontró el usuario con ID " + datos.getIdUsuario()
-                    ));
-
-            if (!esRolAsignable(usuario.getIdRol())) {
-                throw new RuntimeException(
-                        "Error: Solo usuarios con rol FUNCIONARIO o ADMINISTRADOR_BIBLIOTECA "
-                                + "pueden asignarse a una biblioteca."
-                );
-            }
-
-            existente.setIdUsuario(datos.getIdUsuario());
-        }
-        if (datos.getCargo() != null && !datos.getCargo().isBlank()) {
-            existente.setCargo(datos.getCargo().trim());
-        }
-        if (datos.getEstado() != null && !datos.getEstado().isBlank()) {
-            String estadoUpper = datos.getEstado().trim().toUpperCase();
-            if (!estadoUpper.equals("ACTIVO") && !estadoUpper.equals("INACTIVO")) {
-                throw new RuntimeException("Error: El estado debe ser 'ACTIVO' o 'INACTIVO'.");
-            }
-            existente.setEstado(estadoUpper);
-        }
-        if (datos.getFechaAsignacion() != null) {
-            existente.setFechaAsignacion(datos.getFechaAsignacion());
+        if (!bibliotecaRepository.existsById(nuevaIdBiblioteca)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Biblioteca no encontrada.");
         }
 
-        var usuarioAsignado = userRepository.findById(existente.getIdUsuario())
-                .orElseThrow(() -> new RuntimeException("Error: Usuario asignado no encontrado."));
-        validarRolAsignable(usuarioAsignado.getIdRol());
-        validarUnicaBibliotecaParaFuncionario(
-                usuarioAsignado.getIdRol(), existente.getIdUsuario(), existente.getEstado(), id);
+        User usuario = buscarUsuario(nuevoIdUsuario);
+        validarUsuarioActivo(usuario);
+        String cargoReal = cargoParaRol(usuario.getIdRol());
+        if (datos.getCargo() != null) validarCargo(datos.getCargo(), cargoReal);
 
-        return personalBibliotecaRepository.save(existente);
+        String nuevoEstado = datos.getEstado() == null || datos.getEstado().isBlank()
+                ? existente.getEstado() : normalizarEstado(datos.getEstado());
+        validarUnicaBibliotecaParaFuncionario(usuario.getIdRol(), nuevoIdUsuario, nuevoEstado, id);
+
+        existente.setIdUsuario(nuevoIdUsuario);
+        existente.setIdBiblioteca(nuevaIdBiblioteca);
+        // Recalcula el cargo por el rol real, incluso al corregir una asignación histórica.
+        existente.setCargo(cargoReal);
+        existente.setEstado(nuevoEstado);
+        if (datos.getFechaAsignacion() != null) existente.setFechaAsignacion(datos.getFechaAsignacion());
+        return personalRepository.save(existente);
     }
 
-    // DELETE
     public void eliminarPersonal(Long id) {
         PersonalBiblioteca existente = obtenerPorId(id);
         existente.setEstado("INACTIVO");
-        personalBibliotecaRepository.save(existente);
+        personalRepository.save(existente);
     }
 
-    private void validarRolAsignable(Long idRol) {
-        if (!esRolAsignable(idRol)) {
-            throw new RuntimeException(
-                    "Error: Solo usuarios con rol FUNCIONARIO o ADMINISTRADOR_BIBLIOTECA "
-                            + "pueden asignarse a una biblioteca."
-            );
+    private User buscarUsuario(Long idUsuario) {
+        return userRepository.findById(idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
+    }
+
+    private void validarUsuarioActivo(User usuario) {
+        if (!"ACTIVO".equalsIgnoreCase(usuario.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario está inactivo.");
         }
     }
 
-    private boolean esFuncionario(Long idRol) {
-        return RolColibro.FUNCIONARIO.getId().equals(idRol);
+    private String cargoParaRol(Long idRol) {
+        if (RolColibro.FUNCIONARIO.getId().equals(idRol)) return RolColibro.FUNCIONARIO.name();
+        if (RolColibro.ADMINISTRADOR_BIBLIOTECA.getId().equals(idRol)) return RolColibro.ADMINISTRADOR_BIBLIOTECA.name();
+        throw badRequest("Solo FUNCIONARIO y ADMINISTRADOR_BIBLIOTECA pueden pertenecer al personal.");
     }
 
-    private boolean esRolAsignable(Long idRol) {
-        return RolColibro.FUNCIONARIO.getId().equals(idRol)
-                || RolColibro.ADMINISTRADOR_BIBLIOTECA.getId().equals(idRol);
+    private void validarCargo(String cargoEnviado, String cargoReal) {
+        if (!cargoReal.equals(cargoEnviado)) {
+            throw badRequest("El cargo debe coincidir exactamente con el rol del usuario: " + cargoReal + ".");
+        }
     }
 
-    private void validarUnicaBibliotecaParaFuncionario(
-            Long idRol, Long idUsuario, String estado, Long idPersonalExcluido) {
-        if (!RolColibro.FUNCIONARIO.getId().equals(idRol) || !"ACTIVO".equalsIgnoreCase(estado)) {
-            return;
+    private String normalizarEstado(String estado) {
+        if (estado == null || estado.isBlank()) return "ACTIVO";
+        String normalizado = estado.trim().toUpperCase();
+        if (!normalizado.equals("ACTIVO") && !normalizado.equals("INACTIVO")) {
+            throw badRequest("El estado debe ser ACTIVO o INACTIVO.");
         }
+        return normalizado;
+    }
 
-        boolean tieneOtraAsignacionActiva = idPersonalExcluido == null
-                ? personalBibliotecaRepository.existsByIdUsuarioAndEstadoIgnoreCase(idUsuario, "ACTIVO")
-                : personalBibliotecaRepository.existsByIdUsuarioAndEstadoIgnoreCaseAndIdPersonalNot(
-                        idUsuario, "ACTIVO", idPersonalExcluido);
-
-        if (tieneOtraAsignacionActiva) {
-            throw new RuntimeException(
-                    "Error: Un funcionario solo puede tener una asignación activa a una biblioteca."
-            );
+    private void validarUnicaBibliotecaParaFuncionario(Long idRol, Long idUsuario, String estado, Long excluirId) {
+        if (!RolColibro.FUNCIONARIO.getId().equals(idRol) || !"ACTIVO".equalsIgnoreCase(estado)) return;
+        boolean tieneOtra = excluirId == null
+                ? personalRepository.existsByIdUsuarioAndEstadoIgnoreCase(idUsuario, "ACTIVO")
+                : personalRepository.existsByIdUsuarioAndEstadoIgnoreCaseAndIdPersonalNot(idUsuario, "ACTIVO", excluirId);
+        if (tieneOtra) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Un funcionario solo puede tener una asignación activa a una biblioteca.");
         }
+    }
+
+    private ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

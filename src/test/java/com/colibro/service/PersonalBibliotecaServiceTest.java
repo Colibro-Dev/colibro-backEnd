@@ -11,125 +11,137 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Optional;
 import java.time.LocalDate;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class PersonalBibliotecaServiceTest {
-
-    @Mock
-    private PersonalBibliotecaRepository personalBibliotecaRepository;
-
-    @Mock
-    private BibliotecaRepository bibliotecaRepository;
-
-    @Mock
-    private UserRepository userRepository;
-
-    @InjectMocks
-    private PersonalBibliotecaService personalBibliotecaService;
+    @Mock private PersonalBibliotecaRepository personalRepository;
+    @Mock private BibliotecaRepository bibliotecaRepository;
+    @Mock private UserRepository userRepository;
+    @InjectMocks private PersonalBibliotecaService service;
 
     @Test
-    void registrarPersonal_aceptaFuncionarioConUnaAsignacionActiva() {
-        prepararNuevoPersonal(RolColibro.FUNCIONARIO.getId());
-        when(personalBibliotecaRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(false);
-        when(personalBibliotecaRepository.save(any(PersonalBiblioteca.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+    void crear_funcionarioAsignaCargoDelRolYValoresPredeterminados() {
+        prepararUsuario(RolColibro.FUNCIONARIO.getId());
+        when(personalRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(false);
+        when(personalRepository.existsByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO")).thenReturn(false);
+        when(personalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        PersonalBiblioteca resultado = personalBibliotecaService.registrarPersonal(personalNuevo());
+        PersonalBiblioteca creado = service.registrarPersonal(asignacion("FUNCIONARIO"));
 
-        assertEquals("ACTIVO", resultado.getEstado());
-        verify(personalBibliotecaRepository).existsByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO");
-        verify(personalBibliotecaRepository).save(any(PersonalBiblioteca.class));
+        assertEquals("FUNCIONARIO", creado.getCargo());
+        assertEquals("ACTIVO", creado.getEstado());
+        assertEquals(LocalDate.now(), creado.getFechaAsignacion());
+        verify(personalRepository).save(creado);
     }
 
     @Test
-    void registrarPersonal_aceptaAdministradorBibliotecaConVariasAsignaciones() {
-        prepararNuevoPersonal(RolColibro.ADMINISTRADOR_BIBLIOTECA.getId());
-        when(personalBibliotecaRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(false);
-        when(personalBibliotecaRepository.save(any(PersonalBiblioteca.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+    void crear_administradorBibliotecaPermiteCargoCoincidente() {
+        prepararUsuario(RolColibro.ADMINISTRADOR_BIBLIOTECA.getId());
+        when(personalRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(false);
+        when(personalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        assertDoesNotThrow(() -> personalBibliotecaService.registrarPersonal(personalNuevo()));
-        verify(personalBibliotecaRepository, never())
-                .existsByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO");
+        assertEquals("ADMINISTRADOR_BIBLIOTECA",
+                service.registrarPersonal(asignacion("ADMINISTRADOR_BIBLIOTECA")).getCargo());
+        verify(personalRepository, never()).existsByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO");
     }
 
     @Test
-    void registrarPersonal_rechazaUsuarioSinRolDePersonal() {
-        prepararNuevoPersonal(RolColibro.USUARIO.getId());
-
-        assertThrows(RuntimeException.class,
-                () -> personalBibliotecaService.registrarPersonal(personalNuevo()));
-        verify(personalBibliotecaRepository, never()).save(any(PersonalBiblioteca.class));
+    void crear_rechazaCargoDiferenteDelRolSinGuardar() {
+        prepararUsuario(RolColibro.FUNCIONARIO.getId());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPersonal(asignacion("AUXILIAR")));
+        assertEquals(400, error.getStatusCode().value());
+        verify(personalRepository, never()).save(any());
     }
 
     @Test
-    void registrarPersonal_rechazaFuncionarioConOtraAsignacionActiva() {
-        prepararNuevoPersonal(RolColibro.FUNCIONARIO.getId());
-        when(personalBibliotecaRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(false);
-        when(personalBibliotecaRepository.existsByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO"))
-                .thenReturn(true);
-
-        assertThrows(RuntimeException.class,
-                () -> personalBibliotecaService.registrarPersonal(personalNuevo()));
-        verify(personalBibliotecaRepository, never()).save(any(PersonalBiblioteca.class));
+    void crear_rechazaUsuarioSinRolPersonal() {
+        prepararUsuario(RolColibro.USUARIO.getId());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPersonal(asignacion("USUARIO")));
+        assertEquals(400, error.getStatusCode().value());
+        verify(personalRepository, never()).save(any());
     }
 
     @Test
-    void actualizarPersonal_aceptaFuncionarioYValidaAsignacionActivaUnica() {
-        PersonalBiblioteca existente = new PersonalBiblioteca();
-        existente.setIdPersonal(30L);
-        existente.setIdUsuario(9L);
-        existente.setIdBiblioteca(21L);
-        existente.setCargo("Atención");
-        existente.setEstado("ACTIVO");
-        existente.setFechaAsignacion(LocalDate.now());
+    void crear_rechazaUsuarioInactivo() {
+        User usuario = usuario(RolColibro.FUNCIONARIO.getId()); usuario.setEstado("INACTIVO");
+        when(bibliotecaRepository.existsById(20L)).thenReturn(true);
+        when(userRepository.findById(10L)).thenReturn(Optional.of(usuario));
+        assertThrows(ResponseStatusException.class, () -> service.registrarPersonal(asignacion("FUNCIONARIO")));
+        verify(personalRepository, never()).save(any());
+    }
 
-        User funcionario = new User();
-        funcionario.setIdUsuario(10L);
-        funcionario.setIdRol(RolColibro.FUNCIONARIO.getId());
+    @Test
+    void crear_rechazaDuplicadoYSegundaAsignacionActivaDeFuncionario() {
+        prepararUsuario(RolColibro.FUNCIONARIO.getId());
+        when(personalRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(true);
+        ResponseStatusException duplicate = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPersonal(asignacion("FUNCIONARIO")));
+        assertEquals(409, duplicate.getStatusCode().value());
 
+        when(personalRepository.existsByIdUsuarioAndIdBiblioteca(10L, 20L)).thenReturn(false);
+        when(personalRepository.existsByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO")).thenReturn(true);
+        ResponseStatusException secondActive = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPersonal(asignacion("FUNCIONARIO")));
+        assertEquals(409, secondActive.getStatusCode().value());
+        verify(personalRepository, never()).save(any());
+    }
+
+    @Test
+    void actualizar_sinCargoEnBodyLoRecalculaDesdeRolYConservaCamposEditables() {
+        PersonalBiblioteca existente = asignacion("AUXILIAR");
+        existente.setIdPersonal(30L); existente.setEstado("ACTIVO");
         PersonalBiblioteca datos = new PersonalBiblioteca();
-        datos.setIdUsuario(10L);
-        datos.setIdBiblioteca(20L);
+        datos.setIdBiblioteca(21L); datos.setFechaAsignacion(LocalDate.of(2026, 11, 27));
+        when(userRepository.findById(10L)).thenReturn(Optional.of(usuario(RolColibro.FUNCIONARIO.getId())));
+        when(personalRepository.findById(30L)).thenReturn(Optional.of(existente));
+        when(personalRepository.existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(10L, 21L, 30L)).thenReturn(false);
+        when(bibliotecaRepository.existsById(21L)).thenReturn(true);
+        when(personalRepository.existsByIdUsuarioAndEstadoIgnoreCaseAndIdPersonalNot(10L, "ACTIVO", 30L)).thenReturn(false);
+        when(personalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        when(personalBibliotecaRepository.findById(30L)).thenReturn(Optional.of(existente));
-        when(personalBibliotecaRepository.existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(10L, 20L, 30L))
-                .thenReturn(false);
-        when(bibliotecaRepository.existsById(20L)).thenReturn(true);
-        when(userRepository.findById(10L)).thenReturn(Optional.of(funcionario));
-        when(personalBibliotecaRepository.existsByIdUsuarioAndEstadoIgnoreCaseAndIdPersonalNot(
-                10L, "ACTIVO", 30L)).thenReturn(false);
-        when(personalBibliotecaRepository.save(any(PersonalBiblioteca.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        PersonalBiblioteca actualizado = service.actualizarPersonal(30L, datos);
 
-        PersonalBiblioteca actualizado = personalBibliotecaService.actualizarPersonal(30L, datos);
-
-        assertEquals(10L, actualizado.getIdUsuario());
-        assertEquals(20L, actualizado.getIdBiblioteca());
-        verify(personalBibliotecaRepository)
-                .existsByIdUsuarioAndEstadoIgnoreCaseAndIdPersonalNot(10L, "ACTIVO", 30L);
+        assertEquals("FUNCIONARIO", actualizado.getCargo());
+        assertEquals(21L, actualizado.getIdBiblioteca());
+        assertEquals(LocalDate.of(2026, 11, 27), actualizado.getFechaAsignacion());
     }
 
-    private void prepararNuevoPersonal(Long idRol) {
-        User user = new User();
-        user.setIdUsuario(10L);
-        user.setIdRol(idRol);
+    @Test
+    void actualizar_rechazaCargoDiferenteDelRol() {
+        PersonalBiblioteca existente = asignacion("FUNCIONARIO"); existente.setIdPersonal(30L); existente.setEstado("ACTIVO");
+        PersonalBiblioteca datos = new PersonalBiblioteca(); datos.setCargo("AUXILIAR");
+        when(personalRepository.findById(30L)).thenReturn(Optional.of(existente));
+        when(personalRepository.existsByIdUsuarioAndIdBibliotecaAndIdPersonalNot(10L, 20L, 30L)).thenReturn(false);
         when(bibliotecaRepository.existsById(20L)).thenReturn(true);
-        when(userRepository.findById(10L)).thenReturn(Optional.of(user));
+        when(userRepository.findById(10L)).thenReturn(Optional.of(usuario(RolColibro.FUNCIONARIO.getId())));
+
+        assertThrows(ResponseStatusException.class, () -> service.actualizarPersonal(30L, datos));
+        verify(personalRepository, never()).save(any());
     }
 
-    private PersonalBiblioteca personalNuevo() {
-        PersonalBiblioteca personal = new PersonalBiblioteca();
-        personal.setIdUsuario(10L);
-        personal.setIdBiblioteca(20L);
-        personal.setCargo("Atención");
-        return personal;
+    private void prepararUsuario(Long roleId) {
+        when(bibliotecaRepository.existsById(20L)).thenReturn(true);
+        when(userRepository.findById(10L)).thenReturn(Optional.of(usuario(roleId)));
+    }
+
+    private User usuario(Long roleId) {
+        User user = new User(); user.setIdUsuario(10L); user.setIdRol(roleId); user.setEstado("ACTIVO"); return user;
+    }
+
+    private PersonalBiblioteca asignacion(String cargo) {
+        PersonalBiblioteca row = new PersonalBiblioteca(); row.setIdUsuario(10L); row.setIdBiblioteca(20L); row.setCargo(cargo); return row;
     }
 }
