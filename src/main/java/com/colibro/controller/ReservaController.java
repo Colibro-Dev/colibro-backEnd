@@ -28,6 +28,12 @@ public class ReservaController {
         }
     }
 
+    @GetMapping("/biblioteca/{idBiblioteca}")
+    @PreAuthorize("@roleAccess.canManageLibrary(authentication, #idBiblioteca)")
+    public List<Reserva> listarPorBiblioteca(@PathVariable Long idBiblioteca) {
+        return reservaService.listarPorBiblioteca(idBiblioteca);
+    }
+
     @GetMapping
     @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<List<Reserva>> listarReservas() {

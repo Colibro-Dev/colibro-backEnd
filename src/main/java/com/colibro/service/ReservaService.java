@@ -61,6 +61,15 @@ public class ReservaService {
         return reservaRepository.save(reserva);
     }
 
+    public List<Reserva> listarPorBiblioteca(Long idBiblioteca) {
+        List<Long> idsLibro = libroRepository.findByIdBiblioteca(idBiblioteca).stream()
+                .map(Libro::getIdLibro).toList();
+        if (idsLibro.isEmpty()) return List.of();
+        List<Reserva> reservas = reservaRepository.findByIdLibroIn(idsLibro);
+        reservas.forEach(this::expirarSiVencio);
+        return reservas;
+    }
+
     public List<Reserva> listarTodas() {
         List<Reserva> reservas = reservaRepository.findAll();
         reservas.forEach(this::expirarSiVencio);

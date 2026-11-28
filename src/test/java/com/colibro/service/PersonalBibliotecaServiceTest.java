@@ -1,6 +1,7 @@
 package com.colibro.service;
 
 import com.colibro.model.PersonalBiblioteca;
+import com.colibro.model.Biblioteca;
 import com.colibro.model.RolColibro;
 import com.colibro.model.User;
 import com.colibro.repository.BibliotecaRepository;
@@ -132,6 +133,31 @@ class PersonalBibliotecaServiceTest {
         verify(personalRepository, never()).save(any());
     }
 
+    @Test
+    void consultarAsignacionActiva_devuelveDatosDeBibliotecaDelUsuarioAutenticado() {
+        PersonalBiblioteca assignment = asignacion("FUNCIONARIO");
+        assignment.setIdPersonal(30L); assignment.setEstado("ACTIVO");
+        Biblioteca biblioteca = new Biblioteca(); biblioteca.setIdBiblioteca(20L);
+        biblioteca.setNombre("Biblioteca Piloto"); biblioteca.setDireccion("Calle 1");
+        biblioteca.setCiudad("Bogotá"); biblioteca.setEstado("ACTIVO");
+        when(personalRepository.findByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO")).thenReturn(java.util.List.of(assignment));
+        when(bibliotecaRepository.findById(20L)).thenReturn(Optional.of(biblioteca));
+
+        var response = service.obtenerAsignacionActiva(10L);
+
+        assertEquals(30L, response.idPersonal());
+        assertEquals(10L, response.idUsuario());
+        assertEquals(20L, response.idBiblioteca());
+        assertEquals("Biblioteca Piloto", response.nombreBiblioteca());
+    }
+
+    @Test
+    void consultarAsignacionActiva_sinAsignacionDevuelveNotFoundClaro() {
+        when(personalRepository.findByIdUsuarioAndEstadoIgnoreCase(10L, "ACTIVO")).thenReturn(java.util.List.of());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.obtenerAsignacionActiva(10L));
+        assertEquals(404, error.getStatusCode().value());
+    }
     private void prepararUsuario(Long roleId) {
         when(bibliotecaRepository.existsById(20L)).thenReturn(true);
         when(userRepository.findById(10L)).thenReturn(Optional.of(usuario(roleId)));

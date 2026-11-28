@@ -8,6 +8,7 @@ import java.util.List;
 public interface PersonalBibliotecaRepository extends JpaRepository<PersonalBiblioteca, Long> {
     List<PersonalBiblioteca> findByIdBiblioteca(Long idBiblioteca);
     List<PersonalBiblioteca> findByIdUsuario(Long idUsuario);
+    List<PersonalBiblioteca> findByIdUsuarioAndEstadoIgnoreCase(Long idUsuario, String estado);
     boolean existsByIdUsuarioAndIdBiblioteca(
         Long idUsuario,
         Long idBiblioteca

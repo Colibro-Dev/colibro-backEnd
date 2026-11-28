@@ -1,6 +1,7 @@
 package com.colibro.service;
 
 import com.colibro.model.PersonalBiblioteca;
+import com.colibro.controller.dto.CurrentLibraryAssignmentResponse;
 import com.colibro.model.RolColibro;
 import com.colibro.model.User;
 import com.colibro.repository.BibliotecaRepository;
@@ -52,6 +53,37 @@ public class PersonalBibliotecaService {
         return personalRepository.save(personal);
     }
 
+    public CurrentLibraryAssignmentResponse obtenerAsignacionActiva(Long idUsuario) {
+        List<PersonalBiblioteca> asignaciones = personalRepository.findByIdUsuarioAndEstadoIgnoreCase(idUsuario, "ACTIVO");
+        if (asignaciones.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El funcionario no tiene una asignación activa a biblioteca.");
+        }
+        if (asignaciones.size() != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El funcionario tiene más de una asignación activa; solicita que se corrija su asignación.");
+        }
+        PersonalBiblioteca personal = asignaciones.get(0);
+        var biblioteca = bibliotecaRepository.findById(personal.getIdBiblioteca())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La biblioteca asignada no existe."));
+        return new CurrentLibraryAssignmentResponse(
+                personal.getIdPersonal(), personal.getIdUsuario(), personal.getIdBiblioteca(),
+                personal.getCargo(), personal.getEstado(), personal.getFechaAsignacion(),
+                biblioteca.getNombre(), biblioteca.getDireccion(), biblioteca.getCiudad(),
+                biblioteca.getTelefono(), biblioteca.getCorreo(), biblioteca.getHorario(), biblioteca.getEstado());
+    }
+
+    public List<CurrentLibraryAssignmentResponse> obtenerAsignacionesActivas(Long idUsuario) {
+        return personalRepository.findByIdUsuarioAndEstadoIgnoreCase(idUsuario, "ACTIVO").stream()
+                .map(personal -> {
+                    var biblioteca = bibliotecaRepository.findById(personal.getIdBiblioteca())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La biblioteca asignada no existe."));
+                    return new CurrentLibraryAssignmentResponse(
+                            personal.getIdPersonal(), personal.getIdUsuario(), personal.getIdBiblioteca(),
+                            personal.getCargo(), personal.getEstado(), personal.getFechaAsignacion(),
+                            biblioteca.getNombre(), biblioteca.getDireccion(), biblioteca.getCiudad(),
+                            biblioteca.getTelefono(), biblioteca.getCorreo(), biblioteca.getHorario(), biblioteca.getEstado());
+                })
+                .toList();
+    }
     public List<PersonalBiblioteca> listarTodos() {
         return personalRepository.findAll();
     }

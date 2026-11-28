@@ -41,6 +41,7 @@ class VentaServiceTest {
     void registrarVenta_exitosa_descuentaStockYGuardaVenta() {
         Libro libro = new Libro();
         libro.setIdLibro(1L);
+        libro.setIdBiblioteca(1L);
         libro.setStock(3);
         libro.setEstado("DISPONIBLE");
         libro.setPrecioLibro(BigDecimal.valueOf(35000));

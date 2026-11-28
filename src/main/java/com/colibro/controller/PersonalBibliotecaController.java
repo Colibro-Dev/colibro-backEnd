@@ -1,6 +1,7 @@
 package com.colibro.controller;
 
 import com.colibro.model.PersonalBiblioteca;
+import com.colibro.controller.dto.CurrentLibraryAssignmentResponse;
 import com.colibro.service.PersonalBibliotecaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,6 +25,23 @@ public class PersonalBibliotecaController {
                 .body(personalBibliotecaService.registrarPersonal(personal));
     }
 
+    @GetMapping("/mi-asignacion")
+    @PreAuthorize("@roleAccess.canReadOwnAssignment(authentication)")
+    public ResponseEntity<CurrentLibraryAssignmentResponse> miAsignacion(
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        Object claim = jwt.getClaim("uid");
+        Long userId = claim instanceof Number number ? number.longValue() : Long.valueOf(claim.toString());
+        return ResponseEntity.ok(personalBibliotecaService.obtenerAsignacionActiva(userId));
+    }
+
+    @GetMapping("/mis-asignaciones")
+    @PreAuthorize("@roleAccess.canReadOwnAssignments(authentication)")
+    public ResponseEntity<List<CurrentLibraryAssignmentResponse>> misAsignaciones(
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        Object claim = jwt.getClaim("uid");
+        Long userId = claim instanceof Number number ? number.longValue() : Long.valueOf(claim.toString());
+        return ResponseEntity.ok(personalBibliotecaService.obtenerAsignacionesActivas(userId));
+    }
     @GetMapping
     @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
     public ResponseEntity<List<PersonalBiblioteca>> listar() {

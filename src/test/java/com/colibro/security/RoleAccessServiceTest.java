@@ -77,6 +77,37 @@ class RoleAccessServiceTest {
         assertFalse(service().canManageLibrary(auth(3L, "ROLE_FUNCIONARIO"), 20L));
     }
 
+    @Test
+    void funcionarioObtieneSoloLaBibliotecaDeSuAsignacionActiva() {
+        User funcionario = user(3L, 3L, "ACTIVO");
+        when(userRepository.findById(3L)).thenReturn(Optional.of(funcionario));
+        PersonalBiblioteca assignment = new PersonalBiblioteca();
+        assignment.setIdPersonal(30L); assignment.setIdUsuario(3L); assignment.setIdBiblioteca(20L);
+        assignment.setEstado("ACTIVO"); assignment.setCargo("FUNCIONARIO");
+        when(personalRepository.findByIdUsuarioAndEstadoIgnoreCase(3L, "ACTIVO")).thenReturn(List.of(assignment));
+
+        RoleAccessService access = service();
+        Authentication auth = auth(3L, "ROLE_FUNCIONARIO");
+        assertTrue(access.canReadOwnAssignment(auth));
+        assertEquals(20L, access.currentActiveLibraryId(auth));
+
+        Biblioteca assigned = new Biblioteca(); assigned.setIdBiblioteca(20L); assigned.setEstado("ACTIVO");
+        Biblioteca foreign = new Biblioteca(); foreign.setIdBiblioteca(21L); foreign.setEstado("ACTIVO");
+        when(bibliotecaRepository.findById(20L)).thenReturn(Optional.of(assigned));
+        when(bibliotecaRepository.findById(21L)).thenReturn(Optional.of(foreign));
+        when(personalRepository.existsByIdUsuarioAndIdBibliotecaAndEstadoIgnoreCase(3L, 20L, "ACTIVO")).thenReturn(true);
+        when(personalRepository.existsByIdUsuarioAndIdBibliotecaAndEstadoIgnoreCase(3L, 21L, "ACTIVO")).thenReturn(false);
+        assertTrue(access.canManageLibrary(auth, 20L));
+        assertFalse(access.canManageLibrary(auth, 21L));
+    }
+
+    @Test
+    void funcionarioSinAsignacionActivaNoRecibeBiblioteca() {
+        when(userRepository.findById(3L)).thenReturn(Optional.of(user(3L, 3L, "ACTIVO")));
+        when(personalRepository.findByIdUsuarioAndEstadoIgnoreCase(3L, "ACTIVO")).thenReturn(List.of());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service().currentActiveLibraryId(auth(3L, "ROLE_FUNCIONARIO")));
+    }
     private Authentication auth(long uid, String role) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").claim("uid", uid).build();
         Authentication authentication = mock(Authentication.class);

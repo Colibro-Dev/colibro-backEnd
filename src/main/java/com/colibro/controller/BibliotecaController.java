@@ -16,6 +16,7 @@ import java.util.List;
 public class BibliotecaController {
 
     private final BibliotecaService bibliotecaService;
+    private final com.colibro.security.RoleAccessService roleAccess;
 
     @PostMapping
     @PreAuthorize("@roleAccess.hasRoleName(authentication, 'ADMINISTRADOR_GENERAL')")
@@ -29,12 +30,21 @@ public class BibliotecaController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Biblioteca>> listarBibliotecas() {
+    public ResponseEntity<List<Biblioteca>> listarBibliotecas(org.springframework.security.core.Authentication authentication) {
+        if (roleAccess.hasRole(authentication, com.colibro.model.RolColibro.FUNCIONARIO)) {
+            Long libraryId = roleAccess.currentActiveLibraryId(authentication);
+            return ResponseEntity.ok(List.of(bibliotecaService.obtenerPorId(libraryId)));
+        }
         return ResponseEntity.ok(bibliotecaService.listarTodas());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> obtenerBibliotecaPorId(@PathVariable Long id) {
+    public ResponseEntity<?> obtenerBibliotecaPorId(@PathVariable Long id,
+            org.springframework.security.core.Authentication authentication) {
+        if (roleAccess.hasRole(authentication, com.colibro.model.RolColibro.FUNCIONARIO)
+                && !roleAccess.canManageLibrary(authentication, id)) {
+            throw new org.springframework.security.access.AccessDeniedException("La biblioteca no pertenece a tu asignación activa.");
+        }
         try {
             return ResponseEntity.ok(bibliotecaService.obtenerPorId(id));
         } catch (RuntimeException e) {

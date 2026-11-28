@@ -16,6 +16,7 @@ import java.util.List;
 public class LibroController {
 
     private final LibroService libroService;
+    private final com.colibro.security.RoleAccessService roleAccess;
 
     @PostMapping
     @PreAuthorize("@roleAccess.canManageLibrary(authentication, #libro.idBiblioteca)")
@@ -28,12 +29,20 @@ public class LibroController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Libro>> listarLibros() {
+    public ResponseEntity<List<Libro>> listarLibros(org.springframework.security.core.Authentication authentication) {
+        if (roleAccess.hasRole(authentication, com.colibro.model.RolColibro.FUNCIONARIO)) {
+            Long libraryId = roleAccess.currentActiveLibraryId(authentication);
+            return ResponseEntity.ok(libroService.listarPorBiblioteca(libraryId));
+        }
         return ResponseEntity.ok(libroService.listarTodos());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> obtenerPorId(@PathVariable Long id) {
+    public ResponseEntity<?> obtenerPorId(@PathVariable Long id, org.springframework.security.core.Authentication authentication) {
+        if (roleAccess.hasRole(authentication, com.colibro.model.RolColibro.FUNCIONARIO)
+                && !roleAccess.canManageBook(authentication, id)) {
+            throw new org.springframework.security.access.AccessDeniedException("El libro no pertenece a tu biblioteca asignada.");
+        }
         try {
             return ResponseEntity.ok(libroService.obtenerPorId(id));
         } catch (RuntimeException e) {
@@ -42,7 +51,7 @@ public class LibroController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@roleAccess.canManageBook(authentication, #id)")
+    @PreAuthorize("@roleAccess.canUpdateBook(authentication, #id, #libro.idBiblioteca)")
     public ResponseEntity<?> actualizarLibro(@PathVariable Long id, @RequestBody Libro libro) {
         try {
             return ResponseEntity.ok(libroService.actualizarLibro(id, libro));
@@ -52,17 +61,30 @@ public class LibroController {
     }
 
     @GetMapping("/biblioteca/{idBiblioteca}")
+    @PreAuthorize("@roleAccess.canManageLibrary(authentication, #idBiblioteca)")
     public ResponseEntity<List<Libro>> listarPorBiblioteca(@PathVariable Long idBiblioteca) {
         return ResponseEntity.ok(libroService.listarPorBiblioteca(idBiblioteca));
     }
 
     @GetMapping("/categoria/{idCategoria}")
-    public ResponseEntity<List<Libro>> listarPorCategoria(@PathVariable Long idCategoria) {
+    public ResponseEntity<List<Libro>> listarPorCategoria(@PathVariable Long idCategoria,
+            org.springframework.security.core.Authentication authentication) {
+        if (roleAccess.hasRole(authentication, com.colibro.model.RolColibro.FUNCIONARIO)) {
+            Long libraryId = roleAccess.currentActiveLibraryId(authentication);
+            return ResponseEntity.ok(libroService.listarPorCategoria(idCategoria).stream()
+                    .filter(book -> libraryId.equals(book.getIdBiblioteca())).toList());
+        }
         return ResponseEntity.ok(libroService.listarPorCategoria(idCategoria));
     }
 
     @GetMapping("/clasificacion/{idClasificacion}")
-    public ResponseEntity<List<Libro>> listarPorClasificacion(@PathVariable Long idClasificacion) {
+    public ResponseEntity<List<Libro>> listarPorClasificacion(@PathVariable Long idClasificacion,
+            org.springframework.security.core.Authentication authentication) {
+        if (roleAccess.hasRole(authentication, com.colibro.model.RolColibro.FUNCIONARIO)) {
+            Long libraryId = roleAccess.currentActiveLibraryId(authentication);
+            return ResponseEntity.ok(libroService.listarPorClasificacion(idClasificacion).stream()
+                    .filter(book -> libraryId.equals(book.getIdBiblioteca())).toList());
+        }
         return ResponseEntity.ok(libroService.listarPorClasificacion(idClasificacion));
     }
 

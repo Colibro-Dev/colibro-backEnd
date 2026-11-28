@@ -1,6 +1,7 @@
 package com.colibro.security;
 
 import com.colibro.model.PersonalBiblioteca;
+import com.colibro.model.Libro;
 import com.colibro.model.RolColibro;
 import com.colibro.repository.BibliotecaRepository;
 import com.colibro.repository.DevolucionRepository;
@@ -112,6 +113,14 @@ public class RoleAccessService {
         return true;
     }
 
+    public boolean canUpdateBook(Authentication authentication, Long bookId, Long targetLibraryId) {
+        if (bookId == null || targetLibraryId == null) return false;
+        if (hasRole(authentication, RolColibro.ADMINISTRADOR_GENERAL)) return true;
+        Libro current = libroRepository.findById(bookId).orElse(null);
+        return current != null
+                && canManageLibrary(authentication, current.getIdBiblioteca())
+                && canManageLibrary(authentication, targetLibraryId);
+    }
     public boolean canManageBook(Authentication authentication, Long bookId) {
         if (hasRole(authentication, RolColibro.ADMINISTRADOR_GENERAL)) return true;
         return bookId != null && libroRepository.findById(bookId)
@@ -299,6 +308,31 @@ public class RoleAccessService {
                 .collect(Collectors.toSet());
     }
 
+    public boolean canReadOwnAssignment(Authentication authentication) {
+        Long actorId = userId(authentication);
+        return actorId != null && hasRole(authentication, RolColibro.FUNCIONARIO) && isActive(actorId);
+    }
+
+    public boolean canReadOwnAssignments(Authentication authentication) {
+        Long actorId = userId(authentication);
+        return actorId != null && hasRole(authentication, RolColibro.ADMINISTRADOR_BIBLIOTECA) && isActive(actorId);
+    }
+    public Long currentActiveLibraryId(Authentication authentication) {
+        if (!canReadOwnAssignment(authentication)) {
+            throw new org.springframework.security.access.AccessDeniedException("No tienes permiso para consultar la asignación.");
+        }
+        Long actorId = userId(authentication);
+        List<PersonalBiblioteca> assignments = personalRepository.findByIdUsuarioAndEstadoIgnoreCase(actorId, "ACTIVO");
+        if (assignments.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "El funcionario no tiene una asignación activa a biblioteca.");
+        }
+        if (assignments.size() != 1) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "El funcionario tiene más de una asignación activa.");
+        }
+        return assignments.get(0).getIdBiblioteca();
+    }
     private boolean isActive(Long userId) {
         return userRepository.findById(userId)
                 .map(user -> "ACTIVO".equalsIgnoreCase(user.getEstado()))

@@ -48,6 +48,10 @@ public class VentaService {
         Libro libro = libroRepository.findById(venta.getIdLibro())
                 .orElseThrow(() -> new RuntimeException("Error: No se encontró el libro con ID " + venta.getIdLibro()));
 
+        if (!venta.getIdBiblioteca().equals(libro.getIdBiblioteca())) {
+            throw new RuntimeException("Error: El libro no pertenece a la biblioteca indicada para la venta.");
+        }
+
         // Validar disponibilidad y stock del libro
         if (libro.getStock() == null || libro.getStock() <= 0 || !"DISPONIBLE".equalsIgnoreCase(libro.getEstado())) {
             throw new RuntimeException("Error: El libro no tiene stock disponible para la venta.");
